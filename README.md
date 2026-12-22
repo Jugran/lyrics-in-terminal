@@ -7,6 +7,29 @@
 
 Shows lyrics of songs from your favourite music player in terminal.
 
+## Lyrics sources
+
+The default source is [LRCLIB](https://lrclib.net), using its public API without
+an API key or Google search. Set `source=lrclib` in
+`~/.config/lyrics-in-terminal/lyrics.cfg`. Existing `source=google` settings
+are treated as `lrclib` because the old Google lyrics source is no longer usable.
+
+`source=any` tries LRCLIB first, then the legacy AZLyrics and Genius scrapers.
+Those legacy sources still depend on Google search and may be unavailable.
+Press `c` to cycle through LRCLIB, AZLyrics and Genius. Explicit source settings
+are now respected. Existing cached lyrics are used first; empty cache files are
+ignored. Requests have a ten-second timeout, and failures are not cached.
+
+The `-t` option also uses LRCLIB first:
+
+```sh
+python -m lyrics.lyrics_in_terminal -t "The Beatles" "Hey Jude"
+```
+
+LRCLIB coverage depends on the song and the artist/title metadata. Instrumental
+records are displayed as such. LRC-only records are displayed without timestamps;
+this does not add synchronized scrolling.
+
 ![lyrics](https://raw.githubusercontent.com/Jugran/lyrics-in-terminal/master/images/001.png)
 ![lyrics](https://raw.githubusercontent.com/Jugran/lyrics-in-terminal/master/images/003.png)
 
