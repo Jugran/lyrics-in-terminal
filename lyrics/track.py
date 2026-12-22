@@ -16,10 +16,8 @@ class Track:
         self.width = width
         self.length = 0
         self.lyrics = []
-        self.source = None
         self.album = None
         self.trackid = None
-        self.sources = ['lrclib', 'azlyrics', 'genius']
 
     def __str__(self):
         ''' trackname in format "{artist} - {title}"
@@ -59,22 +57,10 @@ class Track:
         # self.art_url = art_url
         # self.get_lyrics()
 
-    def get_lyrics(self, source, cycle_source=False, cache=True):
-        ''' fetch lyrics off the internet
-        '''
-        source = source or 'any'
-        if source == 'google':
-            source = 'lrclib'
-
-        if cycle_source:
-            current = self.source if self.source in self.sources else source
-            curr_source = self.sources.index(current) if current in self.sources else -1
-            next_source = (curr_source + 1) % len(self.sources)
-            source = self.sources[next_source]
-            cache = False
-
-        self.lyrics, self.source = util.get_lyrics(
-            self.track_name, source, cache=cache,
+    def get_lyrics(self, cache=True):
+        '''Fetch lyrics from LRCLIB or the local cache.'''
+        self.lyrics = util.get_lyrics(
+            self.track_name, cache=cache,
             artist=self.artist, title=self.title)
         self.width = len(max(self.lyrics, key=len))
         self.length = len(self.lyrics)

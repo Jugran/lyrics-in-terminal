@@ -16,9 +16,8 @@ except ImportError:
 
 
 class Player:
-    def __init__(self, name, source, autoswitch, mpd_connect, **kwargs):
+    def __init__(self, name, autoswitch, mpd_connect, **kwargs):
         self.player_name = name
-        self.default_source = source
 
         self.autoswitch = autoswitch
 
@@ -185,11 +184,6 @@ class Player:
 
         return False
 
-    def refresh(self, cycle_source=False, source=None, cache=True):
-        ''' Re-fetches lyrics from procided source
-            source -> source name, or the configured default when omitted
-            cache -> bool | wether to store cache file
-        '''
-        if source is None:
-            source = self.default_source
-        self.track.get_lyrics(source, cycle_source, cache)
+    def refresh(self, cache=True):
+        '''Fetch lyrics again, optionally bypassing the local cache.'''
+        self.track.get_lyrics(cache=cache)

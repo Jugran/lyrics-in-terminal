@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-from typing import List, Tuple
-from urllib.parse import quote
+from typing import List
 from textwrap import wrap
 from lyrics import CACHE_PATH, __version__
 
@@ -15,12 +14,6 @@ import random
 import time
 
 
-url = 'https://www.google.com/search?q='
-HEADER = {
-    'User-Agent': 'User-Agent: Lynx/2.8.5rel.1 libwww-FM/2.14 SSL-MM/1.4.1 GNUTLS/0.8.12'
-}
-
-CLASS_NAME = r'\w{5,7} \w{4,5} \w{5,7}'  # dependent on User-Agent
 EDITOR = os.environ.get('EDITOR', 'nano')
 initial_text = b"Add lyrics here!"     # placeholder text for lyrics file
 LRCLIB_URL = 'https://lrclib.net/api/get'
@@ -78,152 +71,6 @@ def get_lrclib_lyrics(artist, title):
     return text.strip().splitlines()
 
 
-def query(track_name):
-    '''encodes search query
-    '''
-    track_name = re.sub(r'(\[.*\].*)|(\(.*\).*)', '', track_name).strip()
-    return quote(track_name + ' lyrics')
-
-
-def get_html(url, header=HEADER) -> str | Tuple[str, Exception]:
-    ''' returns html text from given url
-    '''
-    try:
-        resp = requests.get(url, headers=header, timeout=10)
-        resp.raise_for_status()
-    except Exception as e:
-        # TODO: add error logging to file
-        return 'Error:' + str(e), e
-
-    return resp.text
-
-
-def get_az_html(html: str) -> str | None:
-    ''' finds azlyrics website link and
-        returns html text from azlyrics
-
-        if azlyrics link not found returns None
-    '''
-    regex = re.compile(r'(http[s]?://www.azlyrics.com/lyrics(?:.*?))&amp')
-    az_url = regex.search(html)
-
-    if az_url == None:
-        return None
-
-    header = {'User-Agent': 'Mozilla/5.0 Firefox/70.0'}
-    az_url = az_url.group(1)
-    az_html = get_html(az_url, header)
-
-    if isinstance(az_html, tuple):
-        return None
-    return az_html
-
-
-def get_genius_html(html: str) -> str | None:
-    ''' finds genius website link and
-        returns html text from genius
-
-        if genius link not found returns None
-    '''
-    regex = re.compile(r'(http[s]?://genius.com/(?!albums)(?:.*?))&amp')
-    gns_url = regex.search(html)
-
-    if gns_url == None:
-        return None
-
-    gns_url = gns_url.group(1)
-    gns_html = get_html(gns_url, header={})
-
-    if isinstance(gns_html, tuple):
-        return None
-    return gns_html
-
-
-def parse_genius(html: str | None) -> List[str] | None:
-    ''' parses lyrics from genius html
-        returns list if strings of lyrics or None if lyrics not found
-    '''
-    if html == None:
-        return None
-
-    gns_regex = re.compile(
-        '<div data-lyrics-container="true" (?:.*?)(>.*?<)/div>', re.S)
-    ly = gns_regex.findall(html)
-
-    if not ly:
-        # Genius lyrics not found
-        return None
-
-    lyrics_lines = ''
-    for ly_section in ly:
-        ly_section = ly_section.replace('&#x27;', "'")
-        line_regex = re.compile(r'>([^<]+?)<', re.S)
-        lines = line_regex.findall(ly_section)
-        lyrics_lines += "\n".join(lines)
-
-    lyrics_lines = re.sub(r'\n{2,}', '\n', lyrics_lines)
-    lyrics_lines = lyrics_lines.replace('\n[', '\n\n[').replace('&quot;', '"')
-
-    lyrics_lines = lyrics_lines.split('\n')
-
-    return lyrics_lines if any(line.strip() for line in lyrics_lines) else None
-
-
-def parse_azlyrics(html: str | None) -> List[str] | None:
-    ''' parses lyrics from azlyrics html
-        returns list if strings of lyrics
-
-        if lyrics not found returns error string
-    '''
-    if html == None:
-        return None
-
-    az_regex = re.compile(
-        r'Sorry about that. -->(.*)(?:<script>(.*))<!-- MxM banner -->', re.S)
-
-    ly = az_regex.search(html)
-    if ly == None:
-        # Az lyrics not found
-        return None
-
-    # remove stray html tags
-    ly = re.sub(r'<[/]?\w*?>', '', ly.group(1)).strip()
-
-    # replace html entities
-    rep = {'&quot;': '\"', '&amp;': '&', '\r': ''}
-    replace_patten = '|'.join(rep.keys())
-    ly = re.sub(replace_patten, lambda match: rep[match.group(0)], ly)
-    lyrics_lines = ly.split('\n')
-
-    return lyrics_lines
-
-
-def parse_google(html: str) -> List[str] | None:
-    ''' parses google result html
-        returns list of strings or None if no lyrics found
-    '''
-    html_regex = re.compile(
-        r'<div class="{}">([^>]*?)</div>'.format(CLASS_NAME), re.S)
-
-    text_list = html_regex.findall(html)
-
-    if len(text_list) < 2:
-        # No google result found!
-        return None
-
-    lyrics_lines = []
-    for l in text_list[1:]:
-        # lyrics must be multiline,
-        # ignore the artist info below lyrics
-        if l.count('\n') > 2:
-            lyrics_lines += l.split('\n')
-    if len(lyrics_lines) < 5:
-        # too short match for lyrics
-        return None
-
-    return lyrics_lines
-
-
 def get_filename(track_name):
     '''returns name of cache file name from track name with correct format
     '''
@@ -233,80 +80,41 @@ def get_filename(track_name):
     return os.path.join(CACHE_PATH, filename)
 
 
-def get_lyrics(track_name: str, source: str = 'any', cache: bool = True,
-               *, artist=None, title=None) -> Tuple[List[str], str | None]:
-    ''' returns tuple of list of strings with lines of lyrics and found source
-        also reads/write to cache file | if cache=True
+def get_lyrics(track_name: str, cache: bool = True,
+               *, artist=None, title=None) -> List[str]:
+    '''Return cached lyrics or fetch them directly from LRCLIB.
 
-        track_name -> track name in format "artist - title"
-        source -> 'lrclib', 'azlyrics', 'genius', or 'any' (LRCLIB first).
-        The obsolete 'google' setting is treated as 'lrclib'.
-        cache -> bool | whether to check lyrics from cache or not.
+    Artist and title may be passed separately to preserve punctuation in
+    metadata. Otherwise, track_name is split at the first " - ".
+    cache=False bypasses reading the cache; successful fetches are still saved.
     '''
-    source = source or 'any'
-    if source == 'google':
-        source = 'lrclib'
-    if source not in ('lrclib', 'azlyrics', 'genius', 'any'):
-        return [f'Unknown lyrics source: {source}'], source
-
     filepath = get_filename(track_name)
+    os.makedirs(CACHE_PATH, exist_ok=True)
 
-    if not os.path.isdir(CACHE_PATH):
-        os.makedirs(CACHE_PATH)
-
-    lyrics_lines = None
-    # If cache enabled, then return cached lyrics
     if os.path.isfile(filepath) and cache:
-        # cache lyrics exist
         with open(filepath, encoding='utf-8') as file:
             lyrics_lines = file.read().splitlines()
         if any(line.strip() for line in lyrics_lines):
-            return lyrics_lines, 'cache'
-        lyrics_lines = None
+            return lyrics_lines
 
-    found_source = None
-    errors = []
-    if source in ('lrclib', 'any'):
-        parsed_artist, separator, parsed_title = track_name.partition(' - ')
-        if artist is None:
-            artist = parsed_artist if separator else ''
-        if title is None:
-            title = parsed_title if separator else track_name
-        try:
-            lyrics_lines = get_lrclib_lyrics(artist, title)
-        except (requests.RequestException, ValueError) as exc:
-            errors.append(f'LRCLIB request failed: {exc}')
-        if lyrics_lines is not None:
-            found_source = 'lrclib'
+    parsed_artist, separator, parsed_title = track_name.partition(' - ')
+    if artist is None:
+        artist = parsed_artist if separator else ''
+    if title is None:
+        title = parsed_title if separator else track_name
 
-    if lyrics_lines is None and source in ('azlyrics', 'genius', 'any'):
-        html = get_html(url + query(track_name))
-        if isinstance(html, tuple):
-            errors.append(html[0])
-        elif ("Your browser isn't supported anymore" in html or
-              'enable JavaScript to continue' in html or
-              'consent.google.com' in html):
-            errors.append('Google search unavailable for legacy lyrics sources.')
-        else:
-            if source in ('azlyrics', 'any'):
-                lyrics_lines = parse_azlyrics(get_az_html(html))
-                if lyrics_lines is not None:
-                    found_source = 'azlyrics'
-            if source == 'genius' or (source == 'any' and lyrics_lines is None):
-                lyrics_lines = parse_genius(get_genius_html(html))
-                if lyrics_lines is not None:
-                    found_source = 'genius'
+    try:
+        lyrics_lines = get_lrclib_lyrics(artist, title)
+    except (requests.RequestException, ValueError) as exc:
+        return [f'LRCLIB request failed: {exc}']
 
     if not lyrics_lines or not any(line.strip() for line in lyrics_lines):
-        return errors or ['lyrics not found! :( for', source], source
-
-    # TODO: replace all html entities with ASCII instead of just &amp;
-    text = map(lambda x: x.replace('&amp;', '&') + '\n', lyrics_lines)
+        return ['lyrics not found! :( for', track_name]
 
     with open(filepath, 'w', encoding='utf-8') as file:
-        file.writelines(text)
+        file.write('\n'.join(lyrics_lines) + '\n')
 
-    return lyrics_lines, found_source or source
+    return lyrics_lines
 
 
 def edit_lyrics(track_name):
