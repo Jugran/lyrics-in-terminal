@@ -56,6 +56,12 @@ class Config:
         conf = dict(config.items(self.section))
         assert isinstance(conf, dict)
 
+        # Ignore obsolete provider options in existing personal configs.
+        if self.section == 'OPTIONS':
+            conf.pop('source', None)
+        elif self.section == 'BINDINGS':
+            conf.pop('cycle-source', None)
+
         self.dict = conf
 
     def set_constants(self):

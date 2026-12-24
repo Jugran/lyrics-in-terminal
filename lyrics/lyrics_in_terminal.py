@@ -48,11 +48,10 @@ def init_pager(stdscr=None):
         align = 1
 
     interval = defaults['interval']
-    source = defaults['source']
     mpd_connect = [defaults['mpd_host'],
                    defaults['mpd_port'], defaults['mpd_pass']]
 
-    player = Player(player_name, source, autoswitch, mpd_connect, align=align)
+    player = Player(player_name, autoswitch, mpd_connect, align=align)
     win = Window(stdscr, player, timeout=interval)
 
     win.main()
@@ -72,7 +71,7 @@ def main():
             from lyrics.track import Track
 
             track = Track(artist=artist, title=title)
-            track.get_lyrics('any')
+            track.get_lyrics()
 
             print(track.track_name)
             print('-' * track.width, '\n')

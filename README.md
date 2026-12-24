@@ -7,6 +7,26 @@
 
 Shows lyrics of songs from your favourite music player in terminal.
 
+## Lyrics
+
+Lyrics are fetched directly from [LRCLIB](https://lrclib.net), using its public
+API without an API key. LRCLIB is the only online provider; source selection and
+source cycling have been removed. Existing `source` options and `cycle-source`
+bindings in personal configuration files are ignored and may be deleted.
+
+Cached lyrics and manual editing are still supported. Empty cache files are
+ignored, requests have a ten-second timeout, and failures are not cached.
+
+Fetch lyrics for a specific track with:
+
+```sh
+python -m lyrics.lyrics_in_terminal -t "The Beatles" "Hey Jude"
+```
+
+Coverage depends on the song and the artist/title metadata. Instrumental records
+are displayed as such. LRC-only records are displayed without timestamps; this
+does not add synchronized scrolling.
+
 ![lyrics](https://raw.githubusercontent.com/Jugran/lyrics-in-terminal/master/images/001.png)
 ![lyrics](https://raw.githubusercontent.com/Jugran/lyrics-in-terminal/master/images/003.png)
 
@@ -24,10 +44,7 @@ Almost all of the mpris specification compliant media players are supported, inc
 
 ## Wiki
 
-#### [Installation](https://github.com/Jugran/lyrics-in-terminal/wiki/Installation)
-#### [Usage](https://github.com/Jugran/lyrics-in-terminal/wiki/Usage)
-#### [Keybindings](https://github.com/Jugran/lyrics-in-terminal/wiki/Keybindings)
-#### [Configuration File](https://github.com/Jugran/lyrics-in-terminal/wiki/Configuration-File)
+
 
 License
 ----
